@@ -2,7 +2,11 @@
 using System.Net;
 using System.Net.Http.Json;
 
-
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using ProductManagementApi.Data;
+using ProductManagementApi.DTOs;
+using Microsoft.EntityFrameworkCore;
 
 namespace ProductManagementApi.Tests.IntegrationTests
 {
@@ -22,7 +26,11 @@ namespace ProductManagementApi.Tests.IntegrationTests
             //factory starts API in a test host
 
             using var client = factory.CreateClient(); //use factory to create HttpClient
-            //CreateClient() gives an HTTP client connected to that test host.
+                                                       //CreateClient() gives an HTTP client connected to that test host.
+
+            // Tell TestAuthHandler NOT to authenticate this request.
+            client.DefaultRequestHeaders.Add(
+                "Test-Unauthenticated", "true");
 
             // Act
             var response = await client.GetAsync("/api/products"); //test service endpoints
@@ -108,7 +116,58 @@ namespace ProductManagementApi.Tests.IntegrationTests
         }
 
 
-       
+        //Testing response bodies and database persistence
+        //Since HTTP 201 alone doesn't prove that the API returned the correct product information or saved it correctly.
+        [Fact]
+        public async Task CreateProduct_WithAdminAuthentication_ReturnsCreatedProduct()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+            var product = new
+            {
+                productName = "Test Mobile",
+                price = 500,
+                stockLevel = 10
+            };
+
+            // Act
+            var response = await client.PostAsJsonAsync(
+                "/api/products",
+                product);
+
+            // Assert - Check HTTP status
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+            //1. Testing Reponse Data
+            // Read JSON response & convert into DTO (Deserialization)
+            var createdProduct = await response.Content
+                .ReadFromJsonAsync<ProductResponseDto>();
+
+            // Check returned product data of API
+            Assert.NotNull(createdProduct);
+            Assert.True(createdProduct.Id > 0); //verify that EF Core to generate a valid database ID.
+            Assert.Equal("Test Mobile", createdProduct.ProductName);
+            Assert.Equal(500, createdProduct.Price);
+            Assert.Equal(10, createdProduct.StockLevel);
+
+            //2. Database Persistence
+            //Checking whether product was acutally saved to database
+            using var scope = factory.Services.CreateScope();
+
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>(); //retrieve the same AppDbContext registration to inspect the database.
+
+            var savedProduct = await dbContext.Products
+                .FirstOrDefaultAsync(p => p.ProductName == "Test Mobile");
+
+            Assert.NotNull(savedProduct);
+            Assert.Equal(500, savedProduct.Price);
+            Assert.Equal(10, savedProduct.StockLevel);
+        }
 
         #endregion
 

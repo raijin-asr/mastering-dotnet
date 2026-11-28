@@ -44,15 +44,6 @@ namespace ProductManagementApi.Tests.Factories
                 "Jwt:Audience",
                 "ProductManagementApi.Tests");
 
-            //builder.ConfigureAppConfiguration((context, config) =>
-            //{
-            //    config.AddInMemoryCollection(new Dictionary<string, string?>
-            //    {
-            //        ["Jwt:Key"] = "integration-test-signing-key-12345678901234567890",
-            //        ["Jwt:Issuer"] = "ProductManagementApi.Tests",
-            //        ["Jwt:Audience"] = "ProductManagementApi.Tests"
-            //    });
-            //});
 
             //replacing dependency for testing
             builder.ConfigureServices(services =>

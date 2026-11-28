@@ -39,7 +39,6 @@ public class TestAuthHandler
         {
             new Claim(ClaimTypes.Name, "testuser"),
             new Claim(ClaimTypes.Role, role) 
-            //new Claim(ClaimTypes.Role, "Customer") //Every request will automatically be authenticated as a Customer.
         };
 
         var identity = new ClaimsIdentity(claims, "Test");
