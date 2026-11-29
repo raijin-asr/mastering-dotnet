@@ -1,12 +1,12 @@
-﻿using ProductManagementApi.Tests.Factories;
-using System.Net;
-using System.Net.Http.Json;
-
-using Microsoft.AspNetCore.Mvc.Testing;
+﻿using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProductManagementApi.Data;
 using ProductManagementApi.DTOs;
-using Microsoft.EntityFrameworkCore;
+using ProductManagementApi.Models;
+using ProductManagementApi.Tests.Factories;
+using System.Net;
+using System.Net.Http.Json;
 
 namespace ProductManagementApi.Tests.IntegrationTests
 {
@@ -17,6 +17,8 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
         #region GET
         //1. AUTHENTICATION Test
+
+        #region GET ALL
         //Test1: unauthenticated test for later use
         [Fact]
         public async Task GetProducts_WithoutAuthentication_ReturnsUnauthorized()
@@ -56,6 +58,66 @@ namespace ProductManagementApi.Tests.IntegrationTests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
+        #endregion
+
+        #region Get By ID
+
+        //Test6: Test when Product exists by ID
+        [Fact]
+        public async Task GetProductById_WhenProductExists_ReturnsProduct()
+        {
+            // Arrange (Create test API)
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            // Insert a product into the test database first before sending request
+            using (var scope = factory.Services.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                dbContext.Products.Add(new Product
+                {
+                    ProductName = "Test Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                });
+
+                await dbContext.SaveChangesAsync();
+            }
+
+            // Act (Send GET /api/products/1 through HttpClient.)
+            var response = await client.GetAsync("/api/products/1");
+            //API processing: Authentication → Authorization → Controller → ProductService → Database.
+
+            // Assert (erify HTTP 200 and check that the returned DTO contains the expected values.)
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            var product = await response.Content
+                .ReadFromJsonAsync<ProductResponseDto>();
+
+            Assert.NotNull(product);
+            Assert.Equal("Test Laptop", product.ProductName);
+            Assert.Equal(1200, product.Price);
+            Assert.Equal(5, product.StockLevel);
+        }
+
+        //Test7: GET a product that doesn't exist → 404 Not Found.
+        [Fact]
+        public async Task GetProductById_WhenProductDoesNotExist_ReturnsNotFound()
+        {
+            // Arrange (No data insert just get product)
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            // Act
+            var response = await client.GetAsync("/api/products/999");
+
+            // Assert
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        #endregion
 
         #endregion
 
@@ -116,7 +178,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
         }
 
 
-        //Testing response bodies and database persistence
+        //Test5: Testing response bodies and database persistence
         //Since HTTP 201 alone doesn't prove that the API returned the correct product information or saved it correctly.
         [Fact]
         public async Task CreateProduct_WithAdminAuthentication_ReturnsCreatedProduct()
