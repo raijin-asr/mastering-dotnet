@@ -35,11 +35,17 @@ public class TestAuthHandler
             role = "Customer";
         }
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(ClaimTypes.Name, "testuser"),
-            new Claim(ClaimTypes.Role, role) 
+            new Claim(ClaimTypes.Role, role)
         };
+
+        // Give Admin the permission required by the PUT policy.
+        if (role == "Admin")
+        {
+            claims.Add(new Claim("Permission", "ManagePrices"));
+        }
 
         var identity = new ClaimsIdentity(claims, "Test");
         var principal = new ClaimsPrincipal(identity);

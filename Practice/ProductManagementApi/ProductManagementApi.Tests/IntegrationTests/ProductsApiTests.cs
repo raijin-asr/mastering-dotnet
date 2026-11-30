@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc.Testing;
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProductManagementApi.Data;
@@ -229,6 +230,82 @@ namespace ProductManagementApi.Tests.IntegrationTests
             Assert.NotNull(savedProduct);
             Assert.Equal(500, savedProduct.Price);
             Assert.Equal(10, savedProduct.StockLevel);
+        }
+
+
+        //Test8: Duplicate product -> 409 Conflict
+        [Fact]
+        public async Task CreateProduct_WhenNameAlreadyExists_ReturnsConflict()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+            // Insert an existing product
+            using (var scope = factory.Services.CreateScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                context.Products.Add(new Product
+                {
+                    ProductName = "Test Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                });
+
+                await context.SaveChangesAsync();
+            }
+
+            var duplicateProduct = new
+            {
+                productName = "Test Laptop",
+                price = 1500,
+                stockLevel = 10
+            };
+
+            // Act
+            var response = await client.PostAsJsonAsync(
+                "/api/products",
+                duplicateProduct);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        }
+
+        //Test9: POST invalid product -> HTTP 400 Bad Request.
+        [Fact]
+        public async Task CreateProduct_WithInvalidData_ReturnsBadRequest()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+            var invalidProduct = new
+            {
+                productName = "",
+                price = -10,
+                stockLevel = -5
+            };
+
+            // Act
+            var response = await client.PostAsJsonAsync(
+                "/api/products",
+                invalidProduct);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+            //Verify validation error details as HTTP 400 alone does not tell whether API returned useful validation details
+            var error = await response.Content
+                .ReadFromJsonAsync<ValidationProblemDetails>(); //ValidationProblemDetails represents structured validation errors.
+
+            Assert.NotNull(error);
+            Assert.NotEmpty(error.Errors); //It verifies that the response contains actual validation errors, rather than simply returning an empty 400 response.
         }
 
         #endregion
