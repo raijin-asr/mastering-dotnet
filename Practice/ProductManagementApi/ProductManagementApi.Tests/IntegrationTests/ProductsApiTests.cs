@@ -310,5 +310,248 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
         #endregion
 
+        #region PUT
+        //Test10: Test successful product update -> 200 OK
+        [Fact]
+        public async Task UpdateProduct_WithAdminAuthentication_ReturnsUpdatedProduct()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+            int productId;
+
+            // Insert an existing product
+            using (var scope = factory.Services.CreateScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                var product = new Product
+                {
+                    ProductName = "Test Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                };
+
+                context.Products.Add(product);
+                await context.SaveChangesAsync();
+
+                productId = product.Id;
+            }
+
+            var updatedProduct = new
+            {
+                productName = "Updated Laptop",
+                price = 1500,
+                stockLevel = 10
+            };
+
+            // Act
+            var response = await client.PutAsJsonAsync(
+                $"/api/products/{productId}",
+                updatedProduct);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+            //Error and Removed these lines because there is no DTO response to deserialize
+            //var result = await response.Content
+            //    .ReadFromJsonAsync<ProductResponseDto>();
+
+            //Assert.NotNull(result);
+            //Assert.Equal(productId, result.Id);
+            //Assert.Equal("Updated Laptop", result.ProductName);
+            //Assert.Equal(1500, result.Price);
+            //Assert.Equal(10, result.StockLevel);
+
+            //verify that the product was actually updated in the database.
+            using var verifyScope = factory.Services.CreateScope();
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var savedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+
+            Assert.NotNull(savedProduct);
+            Assert.Equal("Updated Laptop", savedProduct.ProductName);
+            Assert.Equal(1500, savedProduct.Price);
+            Assert.Equal(10, savedProduct.StockLevel);
+        }
+
+        //Test11: Update a product that doesn't exist -> 404 Not Found
+        [Fact]
+        public async Task UpdateProduct_WhenProductDoesNotExist_ReturnsNotFound()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+            var updatedProduct = new
+            {
+                productName = "Updated Laptop",
+                price = 1500,
+                stockLevel = 10
+            };
+
+            // Act
+            var response = await client.PutAsJsonAsync(
+                "/api/products/999",
+                updatedProduct);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        //Test12: Customer cannot update a product -> 403 Forbidden
+        [Fact]
+        public async Task UpdateProduct_WithCustomerAuthentication_ReturnsForbidden()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            // Default TestAuthHandler role is Customer.
+
+            //here no need to insert a product into database bcoz Authorization rejects the request before controller attempts to find product
+
+            var updatedProduct = new
+            {
+                productName = "Updated Laptop",
+                price = 1500,
+                stockLevel = 10
+            };
+
+            // Act
+            var response = await client.PutAsJsonAsync(
+                "/api/products/1",
+                updatedProduct);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+            //but this test will work because TestAuthHandler defaults to Customer when no Test-Role header is supplied.
+        }
+
+        #endregion
+
+        #region PATCH
+
+        //Test13: Successfully update partial part of a product
+        [Fact]
+        public async Task PatchProduct_WithAdminAuthentication_UpdatesOnlySpecifiedFields()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+            int productId;
+
+            // Insert existing product
+            using (var scope = factory.Services.CreateScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                var product = new Product
+                {
+                    ProductName = "Test Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                };
+
+                context.Products.Add(product);
+                await context.SaveChangesAsync();
+
+                productId = product.Id;
+            }
+
+            // Only send the price field
+            var patchData = new
+            {
+                price = 1500
+            };
+
+            // Act
+            var response = await client.PatchAsJsonAsync(
+                $"/api/products/{productId}",
+                patchData);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+            // Verify database values
+            using var verifyScope = factory.Services.CreateScope();
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var savedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+
+            Assert.NotNull(savedProduct);
+
+            Assert.Equal("Test Laptop", savedProduct.ProductName);
+            Assert.Equal(1500, savedProduct.Price);
+            Assert.Equal(5, savedProduct.StockLevel);
+        }
+
+        //Test14: Product doesn't exist -> 404 Not Found
+        [Fact]
+        public async Task PatchProduct_WhenProductDoesNotExist_ReturnsNotFound()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+            var patchData = new
+            {
+                price = 1500
+            };
+
+            // Act
+            var response = await client.PatchAsJsonAsync(
+                "/api/products/999",
+                patchData);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        //Test15: Customer cannot update a product -> 403 Forbidden
+        [Fact]
+        public async Task PatchProduct_WithCustomerAuthentication_ReturnsForbidden()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            // No Test-Role header means the handler defaults to Customer.
+
+            var patchData = new
+            {
+                price = 1500
+            };
+
+            // Act
+            var response = await client.PatchAsJsonAsync(
+                "/api/products/1",
+                patchData);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        #endregion
+
     }
 }
