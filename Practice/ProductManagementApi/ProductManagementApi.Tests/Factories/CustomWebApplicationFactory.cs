@@ -17,9 +17,12 @@ namespace ProductManagementApi.Tests.Factories
     {
         //2. Add a SQLite in-memory connection
         private readonly SqliteConnection _connection;
+        private readonly bool _useTestAuthentication; //to use fake authentication
 
-        public CustomWebApplicationFactory() //constructor having connection open for lifetime of the factory
+        public CustomWebApplicationFactory(bool useTestAuthentication = true) //constructor having connection open for lifetime of the factory
         {
+            _useTestAuthentication = useTestAuthentication;
+
             _connection = new SqliteConnection("Data Source=:memory:");
             _connection.Open(); //open connection bcoz SQLite memory database only exists its open
         }
@@ -59,15 +62,18 @@ namespace ProductManagementApi.Tests.Factories
                 });
 
                 //changes the default authentication scheme in the test application from JWT Bearer to our "Test" scheme.
-                services
-                    .AddAuthentication(options =>
-                    {
-                        options.DefaultAuthenticateScheme = "Test";
-                        options.DefaultChallengeScheme = "Test";
-                    })
-                    .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(
-                        "Test", options => { });
-                            });
+                if (_useTestAuthentication) //wrap the existing fake authentication registration inside a condition
+                {
+                    services
+                        .AddAuthentication(options =>
+                        {
+                            options.DefaultAuthenticateScheme = "Test";
+                            options.DefaultChallengeScheme = "Test";
+                        })
+                        .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(
+                            "Test", options => { });
+                }
+            });
 
         }
 

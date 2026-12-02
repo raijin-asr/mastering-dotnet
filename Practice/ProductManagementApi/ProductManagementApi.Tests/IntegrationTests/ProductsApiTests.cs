@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProductManagementApi.Data;
@@ -13,7 +12,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 {
     public class ProductsApiTests
     {
-
+        //Fake authentication tests verify authorization rules.
         //Flow: 1. Test -> 2. HttpClient -> 3. ASP.NET Core test Host -> 4. Authentication middleware -> 5. Authorization middleware -> 6. ProductsController
 
         #region GET
@@ -551,6 +550,92 @@ namespace ProductManagementApi.Tests.IntegrationTests
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         }
 
+        #endregion
+
+        #region DELETE
+        //Test16: Admin successfully deletes a product -> 204 No Content
+        [Fact]
+        public async Task DeleteProduct_WithAdminAuthentication_ReturnsNoContent()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+            int productId;
+
+            // Insert an existing product
+            using (var scope = factory.Services.CreateScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                var product = new Product
+                {
+                    ProductName = "Test Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                };
+
+                context.Products.Add(product);
+                await context.SaveChangesAsync();
+
+                productId = product.Id;
+            }
+
+            // Act
+            var response = await client.DeleteAsync(
+                $"/api/products/{productId}");
+
+            // Assert
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+            // Verify that product was deleted from database
+            using var verifyScope = factory.Services.CreateScope();
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var deletedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+
+            Assert.Null(deletedProduct);
+        }
+
+        //Test17: Product doesn't exist -> 404 Not Found
+        [Fact]
+        public async Task DeleteProduct_WhenProductDoesNotExist_ReturnsNotFound()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+            // Act
+            var response = await client.DeleteAsync("/api/products/999");
+
+            // Assert
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        //Test18: Customer cannot delete a product -> 403 Forbidden
+        [Fact]
+        public async Task DeleteProduct_WithCustomerAuthentication_ReturnsForbidden()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            using var client = factory.CreateClient();
+
+            // No Test-Role header means Customer.
+
+            // Act
+            var response = await client.DeleteAsync("/api/products/1");
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
         #endregion
 
     }
