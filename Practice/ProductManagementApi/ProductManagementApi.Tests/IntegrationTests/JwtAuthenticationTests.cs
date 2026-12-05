@@ -1,4 +1,7 @@
-﻿using ProductManagementApi.DTOs.Auth;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using ProductManagementApi.DTOs.Auth;
+using ProductManagementApi.Models;
 using ProductManagementApi.Tests.Factories;
 using System.Net;
 using System.Net.Http.Headers;
@@ -201,7 +204,163 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
         #endregion
 
+        #region Authorization
+        //-----Test Verify Authorization Customer vs Admin using real JWTs
         
+        
+        //Test5: Customer cannot create a product
+        [Fact]
+        public async Task CreateProduct_WithCustomerJwt_ReturnsForbidden()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory(
+                useTestAuthentication: false);
+
+            var client = factory.CreateClient();
+
+            // Register a valid user first.
+            var registerDto = new RegisterDto
+            {
+                Email = "jwtuser@test.com",
+                Password = "Test@12345"
+            };
+
+            var registerResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Register", registerDto);
+
+            Assert.Equal(
+                HttpStatusCode.Created,
+                registerResponse.StatusCode);
+
+            var loginDto = new LoginDto
+            {
+                Email = "jwtuser@test.com",
+                Password = "Test@12345"
+            };
+
+            // Act
+            var loginResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Login", loginDto);
+
+            // Assert
+            //Checks for HTTP 200.
+            Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+
+            // Deserialize login JSON response.
+            var loginResult = await loginResponse.Content
+                .ReadFromJsonAsync<LoginResponse>();
+
+            Assert.NotNull(loginResult);
+            Assert.False(string.IsNullOrWhiteSpace(loginResult.Token));
+
+            // Set the Authorization header to Bearer
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue(
+                    "Bearer", loginResult.Token);
+
+            //Initialize product to create it
+            var product = new
+            {
+                productName = "JWT Test Laptop",
+                price = 1200,
+                stockLevel = 5
+            };
+
+            //Act
+            // Customer attempts to create a product using POST of admin level
+            var response = await client.PostAsJsonAsync(
+                "/api/Products", product);
+
+            // 3.Assert
+            //d.Checks for HttpStatusCode Forbidden.
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        }
+
+        //Test6:Admin JWT can create a product
+        [Fact]
+        public async Task CreateProduct_WithAdminJwt_ReturnsCreated()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory(
+                useTestAuthentication: false); //false means real JWT Auth used
+
+            var client = factory.CreateClient();
+
+            // Register a valid user first.
+            var registerDto = new RegisterDto
+            {
+                Email = "jwtuser@test.com",
+                Password = "Test@12345"
+            };
+
+            var registerResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Register", registerDto);
+
+            Assert.Equal(HttpStatusCode.Created,registerResponse.StatusCode);
+
+            //Retrieve User from test database's Identity UserManager type ApplicationUser
+            using var scope = factory.Services.CreateScope();
+
+            var userManager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = await userManager.FindByEmailAsync("jwtuser@test.com");
+
+            Assert.NotNull(user);
+
+            //Add the Admin role using AddToRoleAsync
+            var roleResult = await userManager.AddToRoleAsync(user, "Admin");
+            Assert.True(roleResult.Succeeded);
+
+            //Since test environment already creates the Admin and Customer roles during application startup, so no need to create them again.
+
+            //Log in using that user's credentials.
+            var loginDto = new LoginDto
+            {
+                Email = "jwtuser@test.com",
+                Password = "Test@12345"
+            };
+
+            // Act
+            var loginResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Login", loginDto);
+
+            // Assert
+            //Checks for HTTP 200.
+            Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+
+            // Deserialize login JSON response.
+            var loginResult = await loginResponse.Content
+                .ReadFromJsonAsync<LoginResponse>();
+
+            Assert.NotNull(loginResult);
+            Assert.False(string.IsNullOrWhiteSpace(loginResult.Token));
+
+            // Set the Authorization header to Bearer
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue(
+                    "Bearer", loginResult.Token);
+
+            //Initialize product to create it
+            var product = new
+            {
+                productName = "JWT Test Laptop",
+                price = 1200,
+                stockLevel = 5
+            };
+
+            // ADMIN attempts to create a product.
+            var response = await client.PostAsJsonAsync(
+                "/api/Products", product);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+        
+        #endregion
     }
 }
 
