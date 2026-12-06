@@ -1,5 +1,8 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ProductManagementApi.Data;
+using ProductManagementApi.DTOs;
 using ProductManagementApi.DTOs.Auth;
 using ProductManagementApi.Models;
 using ProductManagementApi.Tests.Factories;
@@ -359,7 +362,227 @@ namespace ProductManagementApi.Tests.IntegrationTests
             // Assert
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         }
-        
+
+
+        //Test7: Admin JWT can update a product
+        [Fact]
+        public async Task UpdateProduct_WithAdminJwt_ReturnsNoContent()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory(
+                useTestAuthentication: false); //false means real JWT Auth used
+
+            var client = factory.CreateClient();
+
+            // Register a valid user first.
+            var registerDto = new RegisterDto
+            {
+                Email = "jwtUpdate@test.com",
+                Password = "Test@12345"
+            };
+
+            var registerResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Register", registerDto);
+
+            Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
+
+            //Retrieve User from test database's Identity UserManager type ApplicationUser
+            using var scope = factory.Services.CreateScope();
+
+            var userManager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = await userManager.FindByEmailAsync("jwtUpdate@test.com");
+
+            Assert.NotNull(user);
+
+            //Add the Admin role using AddToRoleAsync
+            var roleResult = await userManager.AddToRoleAsync(user, "Admin");
+            Assert.True(roleResult.Succeeded);
+
+            //Since test environment already creates the Admin and Customer roles during application startup, so no need to create them again.
+
+            //Log in using that user's credentials.
+            var loginDto = new LoginDto
+            {
+                Email = "jwtUpdate@test.com",
+                Password = "Test@12345"
+            };
+
+            // Act
+            var loginResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Login", loginDto);
+
+            // Assert
+            //Checks for HTTP 200.
+            Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+
+            // Deserialize login JSON response.
+            var loginResult = await loginResponse.Content
+                .ReadFromJsonAsync<LoginResponse>();
+
+            Assert.NotNull(loginResult);
+            Assert.False(string.IsNullOrWhiteSpace(loginResult.Token));
+
+            // Set the Authorization header to Bearer
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue(
+                    "Bearer", loginResult.Token);
+
+            //Prepare the product data for the POST request.
+            var product = new
+            {
+                productName = "JWT Test Laptop",
+                price = 1200,
+                stockLevel = 5
+            };
+
+            // ADMIN attempts to create a product.
+            var createdResponse= await client.PostAsJsonAsync(
+                "/api/Products", product);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+
+            var createdResult = await createdResponse.Content
+                .ReadFromJsonAsync<ProductResponseDto>();
+
+            Assert.NotNull(createdResult);
+
+            var updateDto = new UpdateProductDto
+            {
+                ProductName = "Updated Laptop",
+                Price = 1500,
+                StockLevel = 10
+            };
+
+            // ADMIN attempts to UPDATE an existing product.
+            var response = await client.PutAsJsonAsync(
+                $"/api/Products/{createdResult.Id}",
+                updateDto);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+            using var verifyScope = factory.Services.CreateScope();
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var updatedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == createdResult.Id);
+
+            Assert.NotNull(updatedProduct);
+            Assert.Equal("Updated Laptop", updatedProduct.ProductName);
+            Assert.Equal(1500, updatedProduct.Price);
+            Assert.Equal(10, updatedProduct.StockLevel);
+        }
+
+        //Test8: Customer JWT cannot update a product
+        [Fact]
+        public async Task UpdateProduct_WithCustomerJwt_ReturnsForbidden()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory(
+                useTestAuthentication: false); //false means real JWT Auth used
+
+            var client = factory.CreateClient();
+
+            // Register a valid user first.
+            var registerDto = new RegisterDto
+            {
+                Email = "customerJwtUpdate@test.com",
+                Password = "Test@12345"
+            };
+
+            var registerResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Register", registerDto);
+
+            Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
+
+            // Create a product directly in the test database using AppDbContext.
+            // We do this because Customers are not authorized to create products through POST.
+            int productId;
+
+            using (var scope = factory.Services.CreateScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                var product = new Product
+                {
+                    ProductName = "JWT Test Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                };
+
+                context.Products.Add(product);
+
+                await context.SaveChangesAsync();
+
+                productId = product.Id;
+            }
+
+            //Log in using that user's credentials.
+            var loginDto = new LoginDto
+            {
+                Email = "customerJwtUpdate@test.com",
+                Password = "Test@12345"
+            };
+
+            // Act
+            var loginResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Login", loginDto);
+
+            // Assert
+            //Checks for HTTP 200.
+            Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+
+            // Deserialize login JSON response.
+            var loginResult = await loginResponse.Content
+                .ReadFromJsonAsync<LoginResponse>();
+
+            Assert.NotNull(loginResult);
+            Assert.False(string.IsNullOrWhiteSpace(loginResult.Token));
+
+            // Set the Authorization header to Bearer
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue(
+                    "Bearer", loginResult.Token);
+
+            var updateDto = new UpdateProductDto
+            {
+                ProductName = "Updated Laptop by Customer",
+                Price = 1500,
+                StockLevel = 10
+            };
+
+            // Customer attempts to UPDATE an existing product.
+            var response = await client.PutAsJsonAsync(
+                $"/api/Products/{productId}",
+                updateDto);
+
+            // Assert (API returns 403 Forbidden as Customer cannot update product)
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+            // Verify that the product was not modified.
+            using var verifyScope = factory.Services.CreateScope();
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var savedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+
+            Assert.NotNull(savedProduct);
+            Assert.Equal("JWT Test Laptop", savedProduct.ProductName);
+            Assert.Equal(1200, savedProduct.Price);
+            Assert.Equal(5, savedProduct.StockLevel);
+        }
+
+
         #endregion
     }
 }
