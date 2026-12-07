@@ -583,6 +583,204 @@ namespace ProductManagementApi.Tests.IntegrationTests
         }
 
 
+        // Test9: Admin JWT can delete a product
+        [Fact]
+        public async Task DeleteProduct_WithAdminJwt_ReturnsNoContent()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory(
+                useTestAuthentication: false); // Use real JWT authentication
+
+            var client = factory.CreateClient();
+
+            // 1. Register a user.
+            var registerDto = new RegisterDto
+            {
+                Email = "jwtdelete@test.com",
+                Password = "Test@12345"
+            };
+
+            var registerResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Register", registerDto);
+
+            Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
+
+            // 2. Retrieve the registered user using UserManager.
+            using var scope = factory.Services.CreateScope();
+
+            var userManager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = await userManager.FindByEmailAsync("jwtdelete@test.com");
+
+            Assert.NotNull(user);
+
+            // 3. Assign Admin role.
+            var roleResult = await userManager.AddToRoleAsync(user, "Admin");
+
+            Assert.True(roleResult.Succeeded);
+
+            // 4. Login using the user's credentials.
+            var loginDto = new LoginDto
+            {
+                Email = "jwtdelete@test.com",
+                Password = "Test@12345"
+            };
+
+            var loginResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Login", loginDto);
+
+            Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+            // 5. Deserialize login response and retrieve JWT.
+            var loginResult = await loginResponse.Content
+                .ReadFromJsonAsync<LoginResponse>();
+
+            Assert.NotNull(loginResult);
+            Assert.False(string.IsNullOrWhiteSpace(loginResult.Token));
+
+            // 6. Attach Admin JWT to Authorization header.
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue(
+                    "Bearer", loginResult.Token);
+
+            // 7. Create a product directly in the test database.
+            int productId;
+
+            using (var productScope = factory.Services.CreateScope())
+            {
+                var context = productScope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                var product = new Product
+                {
+                    ProductName = "JWT Delete Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                };
+
+                context.Products.Add(product);
+
+                await context.SaveChangesAsync();
+
+                productId = product.Id;
+            }
+
+            // 8. Admin attempts to DELETE the existing product.
+            var response = await client.DeleteAsync(
+                $"/api/Products/{productId}");
+
+            // Assert successful deletion.
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+            // 9. Verify that the product was deleted from the database.
+            using var verifyScope = factory.Services.CreateScope();
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var deletedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+
+            Assert.Null(deletedProduct); //here check null as its deleted
+        }
+
+        //Test10: Customer JWT cannot delete a product
+        [Fact]
+        public async Task DeleteProduct_WithCustomerJwt_ReturnsForbidden()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory(
+                useTestAuthentication: false); // Use real JWT authentication
+
+            var client = factory.CreateClient();
+
+            // 1. Register a Customer.
+            // Registration automatically assigns the Customer role.
+            var registerDto = new RegisterDto
+            {
+                Email = "jwtcustomerdelete@test.com",
+                Password = "Test@12345"
+            };
+
+            var registerResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Register", registerDto);
+
+            Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
+
+            // 2. Create a product directly in the test database.
+            int productId;
+
+            //i use create scope manually as there is no HTTP request when directly accessing database as ASP.NET core create scope normally on HTTP Request
+            using (var scope = factory.Services.CreateScope()) 
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                var product = new Product
+                {
+                    ProductName = "JWT Customer Delete Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                };
+
+                context.Products.Add(product);
+
+                await context.SaveChangesAsync();
+
+                productId = product.Id;
+            }
+
+            // 3. Login using Customer credentials.
+            var loginDto = new LoginDto
+            {
+                Email = "jwtcustomerdelete@test.com",
+                Password = "Test@12345"
+            };
+
+            var loginResponse = await client.PostAsJsonAsync(
+                "/api/Auth/Login", loginDto);
+
+            Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+            // 4. Deserialize login response and retrieve JWT.
+            var loginResult = await loginResponse.Content
+                .ReadFromJsonAsync<LoginResponse>();
+
+            Assert.NotNull(loginResult);
+            Assert.False(string.IsNullOrWhiteSpace(loginResult.Token));
+
+            // 5. Attach Customer JWT to Authorization header.
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue(
+                    "Bearer", loginResult.Token);
+
+            // 6. Customer attempts to DELETE the existing product.
+            var response = await client.DeleteAsync(
+                $"/api/Products/{productId}");
+
+            // Assert that the Customer is forbidden.
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+            // 7. Verify that the product still exists in the database.
+            using var verifyScope = factory.Services.CreateScope();
+            //here using word ensures the scope is disposed automatically when the surrounding block or method finishes.
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var savedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+
+            Assert.NotNull(savedProduct); //here check notnull coz its not deleted
+
+            // Verify that its original values remain unchanged.
+            Assert.Equal("JWT Customer Delete Laptop", savedProduct.ProductName);
+            Assert.Equal(1200, savedProduct.Price);
+            Assert.Equal(5, savedProduct.StockLevel);
+        }
+
+
         #endregion
     }
 }
