@@ -780,6 +780,131 @@ namespace ProductManagementApi.Tests.IntegrationTests
             Assert.Equal(5, savedProduct.StockLevel);
         }
 
+        //Test11: Anonymous user cannot delete a product
+        [Fact]
+        public async Task DeleteProduct_WithoutJwt_ReturnsUnauthorized()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory(
+                useTestAuthentication: false); // Use real JWT authentication
+
+            var client = factory.CreateClient();
+
+   
+            // 1. Create a product directly in the test database.
+            int productId;
+
+            //i use create scope manually as there is no HTTP request when directly accessing database as ASP.NET core create scope normally on HTTP Request
+            using (var scope = factory.Services.CreateScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                //create a product
+                var product = new Product
+                {
+                    ProductName = "JWT Anonymous Delete Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                };
+
+                //add it to context
+                context.Products.Add(product);
+
+                await context.SaveChangesAsync();
+
+                //capture generated product id
+                productId = product.Id;
+            }
+
+  
+            // 2. Anonymous attempts to DELETE the existing product.
+            var response = await client.DeleteAsync(
+                $"/api/Products/{productId}");
+
+            // Assert that the Anonymous is UNAUTHORIZED.
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+            // 7. Verify that the product still exists in the database.
+            using var verifyScope = factory.Services.CreateScope();
+            //here using word ensures the scope is disposed automatically when the surrounding block or method finishes.
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var savedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+
+            Assert.NotNull(savedProduct); //here check notnull coz its not deleted
+
+            // Verify that its original values remain unchanged.
+            Assert.Equal("JWT Anonymous Delete Laptop", savedProduct.ProductName);
+            Assert.Equal(1200, savedProduct.Price);
+            Assert.Equal(5, savedProduct.StockLevel);
+        }
+
+
+        //Test12: Invalid JWT cannot delete a product
+        [Fact]
+        public async Task DeleteProduct_WithInvalidJwt_ReturnsUnauthorized()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory(
+                useTestAuthentication: false); // Use real JWT authentication
+
+            var client = factory.CreateClient();
+
+            // 1. Create a product directly in the test database.
+            int productId;
+
+            //i use create scope manually as there is no HTTP request when directly accessing database as ASP.NET core create scope normally on HTTP Request
+            using (var scope = factory.Services.CreateScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                var product = new Product
+                {
+                    ProductName = "Invalid JWT Delete Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                };
+
+                context.Products.Add(product);
+
+                await context.SaveChangesAsync();
+
+                productId = product.Id;
+            }
+
+            // 2. Attach INVALID JWT to Authorization header.
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", "invalid.jwt.Token");
+
+            // 3. Request with an invalid JWT attempts to DELETE the product.
+            var response = await client.DeleteAsync(
+                $"/api/Products/{productId}");
+
+            // Assert that the request is rejected because the JWT is invalid.
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+            // 4. Verify that the product still exists in the database.
+            using var verifyScope = factory.Services.CreateScope();
+            //here using word ensures the scope is disposed automatically when the surrounding block or method finishes.
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var savedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+
+            Assert.NotNull(savedProduct); //here check notnull coz its not deleted
+
+            // Verify that its original values remain unchanged.
+            Assert.Equal("Invalid JWT Delete Laptop", savedProduct.ProductName);
+            Assert.Equal(1200, savedProduct.Price);
+            Assert.Equal(5, savedProduct.StockLevel);
+        }
 
         #endregion
     }
