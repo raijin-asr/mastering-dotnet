@@ -1,14 +1,18 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 using ProductManagementApi.Data;
 using ProductManagementApi.DTOs;
 using ProductManagementApi.DTOs.Auth;
 using ProductManagementApi.Models;
 using ProductManagementApi.Tests.Factories;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
 
 
 namespace ProductManagementApi.Tests.IntegrationTests
@@ -905,6 +909,98 @@ namespace ProductManagementApi.Tests.IntegrationTests
             Assert.Equal(1200, savedProduct.Price);
             Assert.Equal(5, savedProduct.StockLevel);
         }
+
+        //Test13: Expired JWT cannot delete a product
+        [Fact]
+        public async Task DeleteProduct_WithExpiredJwt_ReturnsUnauthorized()
+        {
+            // Arrange
+            //1. Create a factory
+            using var factory = new CustomWebApplicationFactory(
+                useTestAuthentication: false); // Use real JWT authentication
+
+            var client = factory.CreateClient();
+
+            // 2. Create a product directly in the test database.
+            int productId;
+
+            //i use create scope manually as there is no HTTP request when directly accessing database as ASP.NET core create scope normally on HTTP Request
+            using (var scope = factory.Services.CreateScope())
+            {
+                var context = scope.ServiceProvider
+                    .GetRequiredService<AppDbContext>();
+
+                var product = new Product
+                {
+                    ProductName = "Expired JWT Delete Laptop",
+                    Price = 1200,
+                    StockLevel = 5
+                };
+
+                context.Products.Add(product);
+
+                await context.SaveChangesAsync();
+
+                productId = product.Id;
+            }
+
+            // Generate an expired JWT manually.
+
+            // 1. Use the same signing key configured in CustomWebApplicationFactory.
+            var securityKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(
+                    "integration-test-signing-key-12345678901234567890"));
+
+            // 2. Create signing credentials.
+            var credentials = new SigningCredentials(
+                securityKey,
+                SecurityAlgorithms.HmacSha256);
+
+            // 3. Create an expired JWT.
+            var expiredToken = new JwtSecurityToken(
+                issuer: "ProductManagementApi.Tests",
+                audience: "ProductManagementApi.Tests",
+                claims: new[]
+                {
+                    new Claim(ClaimTypes.Name, "expireduser@test.com"),
+                    new Claim(ClaimTypes.NameIdentifier, "expired-user-id")
+                },
+                expires: DateTime.UtcNow.AddMinutes(-5),
+                signingCredentials: credentials);
+
+            // 4. Convert JWT object into a string.
+            var token = new JwtSecurityTokenHandler()
+                .WriteToken(expiredToken);
+
+            // 5. Attach expired JWT to Authorization header.
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", token);
+
+            // 6. Request with an expired JWT attempts to DELETE the product.
+            var response = await client.DeleteAsync(
+                $"/api/Products/{productId}");
+
+            // Assert that the request is rejected because the JWT is expired.
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+            // 7. Verify that the product still exists in the database.
+            using var verifyScope = factory.Services.CreateScope();
+            //here using word ensures the scope is disposed automatically when the surrounding block or method finishes.
+
+            var verifyContext = verifyScope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var savedProduct = await verifyContext.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+
+            Assert.NotNull(savedProduct); //here check notnull coz its not deleted
+
+            // Verify that its original values remain unchanged.
+            Assert.Equal("Expired JWT Delete Laptop", savedProduct.ProductName);
+            Assert.Equal(1200, savedProduct.Price);
+            Assert.Equal(5, savedProduct.StockLevel);
+        }
+
 
         #endregion
     }
