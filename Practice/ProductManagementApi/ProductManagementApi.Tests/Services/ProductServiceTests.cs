@@ -13,9 +13,10 @@ namespace ProductManagementApi.Tests.Services;
 
 public class ProductServiceTests
 {
+    
 
     #region GET
-    
+
     #region GetByID
     [Fact]
     public async Task GetByIdAsync_WhenProductExists_ReturnsProduct()
@@ -431,6 +432,95 @@ public class ProductServiceTests
         Assert.Equal(2, result.TotalPages);
     }
 
+
+    //Test11: Unit Test whether GetAllAsync() correctly handles different page sizes.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task GetAllAsync_WithDifferentPageSizes_ReturnsExpectedNumberOfProducts(
+        int pageSize)
+    {
+        // Arrange
+        using var database = new TestDatabase();
+
+        var logger = new Mock<ILogger<ProductService>>();
+        var service = new ProductService( //directly create Service and does not start ASP.NET core application or send an HTTP request
+            database.Context,
+            logger.Object);
+
+        // Insert 5 products into the database.
+        for (int i = 1; i <= 5; i++)
+        {
+            database.Context.Products.Add(new Product
+            {
+                ProductName = $"Product {i}",
+                Price = i * 100,
+                StockLevel = 10
+            });
+        }
+
+        await database.Context.SaveChangesAsync();
+
+        // Act
+        var result = await service.GetAllAsync(
+            search: null,
+            sortBy: null,
+            descending: false,
+            page: 1,
+            pageSize: pageSize);
+
+        // Assert
+        Assert.Equal(pageSize, result.Items.Count);
+    }
+
+    //Test12: Test Invalid Pages boundaries, if page size is below1, return1 and above 100, returns 100
+    [Theory]
+    [InlineData(0, 1)] //test data directly inside Inline attribute
+    [InlineData(-5, 1)]
+    [InlineData(150, 100)]
+    [InlineData(10, 10)]
+    public async Task GetAllAsync_WithInvalidPageSize_ClampsPageSizeCorrectly(
+        int requestedPageSize,
+        int expectedPageSize)
+    {
+        // Arrange
+        using var database = new TestDatabase();
+
+        var logger = new Mock<ILogger<ProductService>>();
+
+        var service = new ProductService(
+            database.Context,
+            logger.Object);
+
+        // Insert 5 products
+        for (int i = 1; i <= 5; i++)
+        {
+            database.Context.Products.Add(new Product
+            {
+                ProductName = $"Product {i}",
+                Price = i * 100,
+                StockLevel = 10
+            });
+        }
+
+        await database.Context.SaveChangesAsync();
+
+        // Act
+        var result = await service.GetAllAsync(
+            search: null,
+            sortBy: null,
+            descending: false,
+            page: 1,
+            pageSize: requestedPageSize);
+
+        // Assert
+        Assert.Equal(expectedPageSize, result.PageSize);
+        Assert.Equal(Math.Min(expectedPageSize, 5), result.Items.Count);
+    }
+
+
+    
     #endregion
 
     #endregion
