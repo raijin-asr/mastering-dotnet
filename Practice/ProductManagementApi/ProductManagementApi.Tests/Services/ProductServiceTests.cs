@@ -13,7 +13,15 @@ namespace ProductManagementApi.Tests.Services;
 
 public class ProductServiceTests
 {
-    
+    //static property for MemberData test (static allows xUnit to access the property without creating an instance of the test class)
+    public static IEnumerable<object[]> SortingTestData =>
+    new List<object[]>
+    {
+        new object[] { "productname", false, "Apple" },
+        new object[] { "productname", true, "Orange" },
+        new object[] { "price", false, "Apple" },
+        new object[] { "price", true, "Orange" }
+    };
 
     #region GET
 
@@ -520,7 +528,100 @@ public class ProductServiceTests
     }
 
 
-    
+    //Test13: Test larger complex test cases using [MemberData]
+    [Theory]
+    [MemberData(nameof(SortingTestData))] //it tests 4 separate test case at once as test data supplied by static property, method or field
+    public async Task GetAllAsync_WithDifferentSorting_ReturnsExpectedOrder(
+    string sortBy,
+    bool descending,
+    string expectedFirstProduct)
+    {
+        // Arrange
+        using var database = new TestDatabase();
+        var logger = new Mock<ILogger<ProductService>>();
+        var service = new ProductService(database.Context, logger.Object);
+
+        database.Context.Products.AddRange(
+            new Product
+            {
+                ProductName = "Orange",
+                Price = 300,
+                StockLevel = 10
+            },
+            new Product
+            {
+                ProductName = "Apple",
+                Price = 100,
+                StockLevel = 10
+            },
+            new Product
+            {
+                ProductName = "Banana",
+                Price = 200,
+                StockLevel = 10
+            });
+
+        await database.Context.SaveChangesAsync();
+
+        // Act
+        var result = await service.GetAllAsync(
+            search: null,
+            sortBy: sortBy,
+            descending: descending,
+            page: 1,
+            pageSize: 10);
+
+        // Assert
+        Assert.Equal(expectedFirstProduct, result.Items.First().ProductName);
+    }
+
+    //Test14: Test using ClassData with separate class providing test data
+    [Theory]
+    [ClassData(typeof(SortingTestCases))] 
+    public async Task GetAllAsyncUsingClassData_WithDifferentSorting_ReturnsExpectedOrder(
+    string sortBy,
+    bool descending,
+    string expectedFirstProduct)
+    {
+        // Arrange
+        using var database = new TestDatabase();
+        var logger = new Mock<ILogger<ProductService>>();
+        var service = new ProductService(database.Context, logger.Object);
+
+        database.Context.Products.AddRange(
+            new Product
+            {
+                ProductName = "Orange",
+                Price = 300,
+                StockLevel = 10
+            },
+            new Product
+            {
+                ProductName = "Apple",
+                Price = 100,
+                StockLevel = 10
+            },
+            new Product
+            {
+                ProductName = "Banana",
+                Price = 200,
+                StockLevel = 10
+            });
+
+        await database.Context.SaveChangesAsync();
+
+        // Act
+        var result = await service.GetAllAsync(
+            search: null,
+            sortBy: sortBy,
+            descending: descending,
+            page: 1,
+            pageSize: 10);
+
+        // Assert
+        Assert.Equal(expectedFirstProduct, result.Items.First().ProductName);
+    }
+
     #endregion
 
     #endregion
