@@ -9,12 +9,35 @@ namespace ProductManagementApi.NUnitTests;
 [TestFixture] //it means test class
 public class ProductServiceNUnitTests
 {
+    //create shared test fields
+    private TestDatabaseForNUnit _database = null!;
+    private ProductService _service = null!;
+
+    //Setup and TearDown are used for pre-test resources
+    //make constructor using SetUp of NUnit (it runs before every test)
+    [SetUp]
+    public void SetUp()
+    {
+        _database = new TestDatabaseForNUnit();
+
+        var logger = new Mock<ILogger<ProductService>>();
+
+        _service = new ProductService(
+            _database.Context,
+            logger.Object);
+    }
+
+    //dispose database after every test
+    [TearDown]
+    public void TearDown()
+    {
+        _database.Dispose();
+    }
+
     [Test]  //this is like [Fact] of xUnit
     public async Task GetByIdAsync_ReturnsProduct_WhenProductExists()
     {
         // Arrange
-        using var database = new TestDatabaseForNUnit(); //here using cleans up database context and sqlite connection when test finishes
-
         var product = new Product
         {
             ProductName = "Laptop",
@@ -22,14 +45,11 @@ public class ProductServiceNUnitTests
             StockLevel = 10
         };
 
-        database.Context.Products.Add(product);
-        await database.Context.SaveChangesAsync();
-
-        var logger = new Mock<ILogger<ProductService>>();
-        var service = new ProductService(database.Context, logger.Object);
+        _database.Context.Products.Add(product);
+        await _database.Context.SaveChangesAsync();
 
         // Act
-        var result = await service.GetByIdAsync(product.Id);
+        var result = await _service.GetByIdAsync(product.Id);
 
         // Assert (here using NUnit's constraint-based assertion model.)
         Assert.That(result, Is.Not.Null);  //this is like Assert.NotNull of xUnit
@@ -44,14 +64,9 @@ public class ProductServiceNUnitTests
           int pageSize)
     {
         // Arrange
-        using var database = new TestDatabaseForNUnit();
-
-        var logger = new Mock<ILogger<ProductService>>();
-        var service = new ProductService(database.Context, logger.Object);
-
         for (int i = 1; i <= 5; i++)
         {
-            database.Context.Products.Add(new Product
+            _database.Context.Products.Add(new Product
             {
                 ProductName = $"Product {i}",
                 Price = i * 100,
@@ -59,10 +74,10 @@ public class ProductServiceNUnitTests
             });
         }
 
-        await database.Context.SaveChangesAsync();
+        await _database.Context.SaveChangesAsync();
 
         // Act
-        var result = await service.GetAllAsync(
+        var result = await _service.GetAllAsync(
             null, null, false, 1, pageSize);
 
         // Assert
@@ -76,18 +91,12 @@ public class ProductServiceNUnitTests
     [TestCase(150, 100)]
     [TestCase(10, 10)]
     public async Task GetAllAsync_WithInvalidPageSize_ClampsPageSizeCorrectly(
-    int requestedPageSize,
-    int expectedPageSize)
+        int requestedPageSize, int expectedPageSize)
     {
         // Arrange
-        using var database = new TestDatabaseForNUnit();
-
-        var logger = new Mock<ILogger<ProductService>>();
-        var service = new ProductService(database.Context, logger.Object);
-
         for (int i = 1; i <= 5; i++)
         {
-            database.Context.Products.Add(new Product
+            _database.Context.Products.Add(new Product
             {
                 ProductName = $"Product {i}",
                 Price = i * 100,
@@ -95,10 +104,10 @@ public class ProductServiceNUnitTests
             });
         }
 
-        await database.Context.SaveChangesAsync();
+        await _database.Context.SaveChangesAsync();
 
         // Act
-        var result = await service.GetAllAsync(
+        var result = await _service.GetAllAsync(
             null, null, false, 1, requestedPageSize);
 
         // Assert
