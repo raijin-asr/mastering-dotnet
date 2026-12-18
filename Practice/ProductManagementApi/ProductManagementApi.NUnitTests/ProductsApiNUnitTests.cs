@@ -1,10 +1,15 @@
 ﻿
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 using ProductManagementApi.Data;
 using ProductManagementApi.Models;
 using ProductManagementApi.NUnitTests.Factories;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
+using static System.Net.WebRequestMethods;
 
 namespace ProductManagementApi.NUnitTests;
 
@@ -52,5 +57,195 @@ public class ProductsApiNUnitTests
             Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
-  
+    //POST test for Admit can create a product
+    [Test]
+    public async Task CreateProduct_WithAdminAuthentication_ReturnsCreated()
+    {
+        // Arrange
+        using var factory = new CustomWebApplicationFactory(
+            useTestAuthentication: true);
+
+        var client = factory.CreateClient();
+
+        // Simulate an Admin user so that no need to register real user or generate JWT
+        client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+        var newProduct = new
+        {
+            ProductName = "Laptop",
+            Price = 1200m,
+            StockLevel = 10
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/api/Products",
+            newProduct);
+
+        // Assert
+        Assert.That(
+            response.StatusCode,
+            Is.EqualTo(HttpStatusCode.Created));
+    }
+
+
+    //POST test 403 forbidden as customer cannot create a product
+    [Test]
+    public async Task CreateProduct_WithCustomerAuthentication_ReturnsForbidden()
+    {
+        // Arrange
+        using var factory = new CustomWebApplicationFactory(
+            useTestAuthentication: true);
+
+        var client = factory.CreateClient();
+
+        // Simulate an authenticated Customer
+        client.DefaultRequestHeaders.Add("Test-Role", "Customer");
+
+        var newProduct = new
+        {
+            ProductName = "Keyboard",
+            Price = 50m,
+            StockLevel = 20
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/api/Products",
+            newProduct);
+
+        // Assert
+        Assert.That(
+            response.StatusCode,
+            Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    //PUT test where Admin updates product
+
+    [Test]
+    public async Task UpdateProduct_WithAdminAuthentication_ReturnsNoContent()
+    {
+        // Arrange
+        using var factory = new CustomWebApplicationFactory(
+            useTestAuthentication: true);
+
+        var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+        // 1. Insert an existing product into the test database.
+        int productId;
+
+        //here create scope to obtain instance of context by registering it using DI
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var product = new Product
+            {
+                ProductName = "Old Laptop",
+                Price = 1000m,
+                StockLevel = 5
+            };
+
+            context.Products.Add(product);
+            await context.SaveChangesAsync();
+
+            productId = product.Id;
+        }
+
+        // 2. Prepare updated product data.
+        var updatedProduct = new
+        {
+            ProductName = "Updated Laptop",
+            Price = 1500m,
+            StockLevel = 10
+        };
+
+        // Act
+        var response = await client.PutAsJsonAsync(
+            $"/api/Products/{productId}",
+            updatedProduct);
+
+        // Assert
+        Assert.That(
+            response.StatusCode,
+            Is.EqualTo(HttpStatusCode.NoContent));
+
+        // 3. Verify that the database was actually updated.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var product = await context.Products.FindAsync(productId);
+
+            Assert.That(product, Is.Not.Null);
+            Assert.That(product!.ProductName, Is.EqualTo("Updated Laptop"));
+            Assert.That(product.Price, Is.EqualTo(1500m));
+            Assert.That(product.StockLevel, Is.EqualTo(10));
+        }
+    }
+
+    //DELETE test Admin delete product
+
+    [Test]
+    public async Task DeleteProduct_WithAdminAuthentication_ReturnsNoContent()
+    {
+        // Arrange
+        using var factory = new CustomWebApplicationFactory(
+            useTestAuthentication: true);
+
+        var client = factory.CreateClient();
+
+        // Simulate Admin authentication
+        client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+        // 1. Insert a product into the test database.
+        int productId;
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var product = new Product
+            {
+                ProductName = "Mouse",
+                Price = 25m,
+                StockLevel = 15
+            };
+
+            context.Products.Add(product);
+            await context.SaveChangesAsync();
+
+            productId = product.Id;
+        }
+
+        // Act
+        var response = await client.DeleteAsync(
+            $"/api/Products/{productId}");
+
+        // Assert
+        Assert.That(
+            response.StatusCode,
+            Is.EqualTo(HttpStatusCode.NoContent));
+
+        // 2. Verify that the product was deleted.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var deletedProduct = await context.Products
+                .FindAsync(productId);
+
+            Assert.That(deletedProduct, Is.Null);
+        }
+    }
+
+
+
+
 }
