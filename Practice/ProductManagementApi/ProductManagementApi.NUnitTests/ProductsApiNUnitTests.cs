@@ -9,7 +9,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
-using static System.Net.WebRequestMethods;
 
 namespace ProductManagementApi.NUnitTests;
 
@@ -246,6 +245,97 @@ public class ProductsApiNUnitTests
     }
 
 
+    //POST Test if invalid input data are rejected
 
+    [Test]
+    public async Task CreateProduct_WithInvalidData_ReturnsBadRequest()
+    {
+        // Arrange
+        using var factory = new CustomWebApplicationFactory(
+            useTestAuthentication: true);
+
+        var client = factory.CreateClient();
+
+        //Not testing validation attribute in isolation but Testing whether the complete HTTP pipeline correctly handles invalid input.
+
+        // Simulate Admin authentication so that request can reach validation stage
+        client.DefaultRequestHeaders.Add("Test-Role", "Admin");
+
+        // Invalid product: required ProductName is missing
+        var invalidProduct = new
+        {
+            ProductName = "",
+            Price = 100m,
+            StockLevel = 10
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/api/Products",
+            invalidProduct);
+
+        // Assert
+        Assert.That(
+            response.StatusCode,
+            Is.EqualTo(HttpStatusCode.BadRequest)); //400 Bad Request
+    }
+
+
+    //Test actual JWT token auth pipeline instead of fake auth
+
+    [Test]
+    public async Task GetProducts_WithValidJwt_ReturnsOk()
+    {
+        // Arrange
+        using var factory = new CustomWebApplicationFactory(
+            useTestAuthentication: false); //here false means NOT fake test auth but real auth
+
+        var client = factory.CreateClient();
+
+        // Generate a real JWT
+        var token = GenerateJwtToken();
+
+        // Send JWT using the standard Bearer authentication header
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer", token);
+
+        // Act (send JWTs to protected API endpoints)
+        var response = await client.GetAsync("/api/Products");
+
+        // Assert
+        Assert.That(
+            response.StatusCode,
+            Is.EqualTo(HttpStatusCode.OK)); //200 OK for successful auth
+    }
+
+    //helper method to generate real JWT token
+    private static string GenerateJwtToken()
+    {
+        // Must match the same JWT settings configured in the factory
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(
+                "integration-test-signing-key-12345678901234567890"));
+
+        var credentials = new SigningCredentials(
+            key,
+            SecurityAlgorithms.HmacSha256);
+
+        var claims = new[]
+        {
+        new Claim(ClaimTypes.NameIdentifier, "test-user-001"),
+        new Claim(ClaimTypes.Name, "TestCustomer"),
+        new Claim(ClaimTypes.Role, "Customer")
+    };
+
+        var token = new JwtSecurityToken(
+            issuer: "ProductManagementApi.Tests",
+            audience: "ProductManagementApi.Tests",
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(30),
+            signingCredentials: credentials);
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
 
 }
