@@ -62,3 +62,14 @@ nunit-*.xml
 *.db
 *.db-shm
 *.db-wal
+
+
+# .NET User Secrets
+secrets.json
+
+# Local environment files
+.env
+.env.*
+
+# Allow example environment configuration
+!.env.example
