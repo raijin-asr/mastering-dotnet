@@ -14,6 +14,18 @@ using System.Text;
 # region 1. Services
 var builder = WebApplication.CreateBuilder(args);
 
+// Configure CORS development origin that tells browser which origin to access its resources
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontend", policy => //register CORS policy
+    {
+        policy
+            .WithOrigins("http://localhost:5173") //it specifies which frontend origins allowed
+            .AllowAnyHeader()  //Allow request headers such as Authorization and Content type
+            .AllowAnyMethod(); //Allow HTTP methods
+    });
+});
+
 // Add services to the container used without the MVC view-rendering features.
 builder.Services.AddControllers();
 
@@ -239,6 +251,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection(); //Redirects eligible HTTP requests to HTTPS
+
+//Add CORS middleware
+app.UseRouting();  //it identifies which endpoint should handle request
+app.UseCors("AllowFrontend");  //applies CORS policy
 
 app.UseAuthentication(); // this first before authorization becuase it reads the bearer token and tries to identify the user.
 app.UseAuthorization(); //Adds authorization middleware to the request pipeline. Authorization determines whether a user is allowed to access a protected resource.
