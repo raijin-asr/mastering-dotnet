@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -242,7 +243,39 @@ using (var scope = app.Services.CreateScope()) //CreateScope creates DI scope so
 # region 3.Configure the HTTP request pipeline.
 
 //Register middlware to catch unhandled exceptions and generates an HTTP 500 response using Problem Details when possible.
-app.UseExceptionHandler();
+//customized Centralized exception Logging middleware
+app.UseExceptionHandler(exceptionApp =>
+{
+    exceptionApp.Run(async context =>
+    {
+        //here used IExceptionHandlerPathFeature coz it gives information about the exception that occurred and the request path being processed.
+        var exceptionFeature =
+            context.Features.Get<IExceptionHandlerPathFeature>(); 
+
+        var exception = exceptionFeature?.Error;
+
+        //logger category identifies the source of the log as Program
+        var logger = context.RequestServices
+            .GetRequiredService<ILogger<Program>>(); //here ILogger used as its outside ProductService
+
+        if (exception is not null)
+        {
+            logger.LogError(
+                exception,
+                "An unhandled exception occurred while processing {Path}.",
+                context.Request.Path);
+        }
+
+        context.Response.StatusCode =
+            StatusCodes.Status500InternalServerError;
+
+        await Results.Problem(
+            statusCode: StatusCodes.Status500InternalServerError,
+            title: "An unexpected error occurred.",
+            detail: "Please try again later.")
+            .ExecuteAsync(context);
+    });
+});
 
 if (app.Environment.IsDevelopment())
 {

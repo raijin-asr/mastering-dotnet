@@ -4,6 +4,7 @@ using ProductManagementApi.Data;
 using ProductManagementApi.DTOs;
 using ProductManagementApi.Exceptions;
 using ProductManagementApi.Models;
+using System;
 
 namespace ProductManagementApi.Services;
 
@@ -110,8 +111,17 @@ public class ProductService : IProductService
 
     public async Task<Product?> GetByIdAsync(int id)
     {
-        return await _context.Products
+        var product = await _context.Products
             .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (product is null)
+        {
+            _logger.LogWarning(
+                "Product with ID {ProductId} was not found.",
+                id);
+        }
+
+        return product;
     }
 
     public async Task<ProductResponseDto> CreateAsync(CreateProductDto dto)
@@ -139,10 +149,12 @@ public class ProductService : IProductService
         {
             await _context.SaveChangesAsync();
 
+            //Structured informational Log
             _logger.LogInformation(
-                "Prodcuts {ProductID} was created successfully.",
-                product.Id
-                );
+            "Product {ProductId} with name {ProductName} was created.",
+            product.Id,
+            product.ProductName);
+
         }
         catch (DbUpdateException ex)
             when (IsUniqueConstraintViolation(ex))
@@ -151,6 +163,8 @@ public class ProductService : IProductService
         }
 
         return ToResponseDto(product);
+
+   
     }
 
     public async Task<bool> UpdateAsync(int id, UpdateProductDto dto)
@@ -177,6 +191,10 @@ public class ProductService : IProductService
         try
         {
             await _context.SaveChangesAsync();
+
+            _logger.LogInformation(
+                "Product {ProductId} was updated successfully.",
+                product.Id);
         }
         catch (DbUpdateException ex)
             when (IsUniqueConstraintViolation(ex))
@@ -220,6 +238,9 @@ public class ProductService : IProductService
         try
         {
             await _context.SaveChangesAsync();
+            _logger.LogInformation(
+                "Product {ProductId} was partially updated successfully.",
+                product.Id);
         }
         catch (DbUpdateException ex)
             when (IsUniqueConstraintViolation(ex))
@@ -239,6 +260,10 @@ public class ProductService : IProductService
         _context.Products.Remove(product);
 
         await _context.SaveChangesAsync();
+        
+        _logger.LogInformation(
+            "Product {ProductId} was deleted successfully.",
+            product.Id);
 
         return true;
     }
