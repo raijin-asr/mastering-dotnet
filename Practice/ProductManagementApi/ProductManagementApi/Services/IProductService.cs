@@ -10,14 +10,15 @@ public interface IProductService
 
     #region HTTP Methods
     Task<ProductListResponseDto> GetAllAsync(
-    string? search, string? sortBy, bool descending, int page, int pageSize);
+    string? search, string? sortBy, bool descending, int page
+        , int pageSize, CancellationToken cancellationToken = default);
 
-    Task<Product?> GetByIdAsync(int id);
+    Task<Product?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
-    Task<ProductResponseDto> CreateAsync(CreateProductDto dto);
-    Task<bool> UpdateAsync(int id, UpdateProductDto dto);
-    Task<bool> PatchAsync(int id, PatchProductDto dto);
-    Task<bool> DeleteAsync(int id);
+    Task<ProductResponseDto> CreateAsync(CreateProductDto dto, CancellationToken cancellationToken = default);
+    Task<bool> UpdateAsync(int id, UpdateProductDto dto, CancellationToken cancellationToken = default);
+    Task<bool> PatchAsync(int id, PatchProductDto dto, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
 
     #endregion
 

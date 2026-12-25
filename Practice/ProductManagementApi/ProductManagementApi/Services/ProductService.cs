@@ -33,7 +33,7 @@ public class ProductService : IProductService
     #region HTTP methods
     public async Task<ProductListResponseDto> GetAllAsync(
     string? search, string? sortBy, bool descending, int page,
-    int pageSize)
+    int pageSize, CancellationToken cancellationToken = default) //then Service passes cancellationToke to EF Core
     {
         // 1. Start building the database query
         var query = _context.Products.AsQueryable();
@@ -49,7 +49,7 @@ public class ProductService : IProductService
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var totalCount = await query.CountAsync();
+        var totalCount = await query.CountAsync(cancellationToken);
 
         // 4. Sorting
         var sort = sortBy?.ToLowerInvariant();
@@ -59,7 +59,7 @@ public class ProductService : IProductService
         if (sort == "price")
         {
             // SQLite decimal sorting workaround
-            var matchingProducts = await query.ToListAsync();
+            var matchingProducts = await query.ToListAsync(cancellationToken);
 
             var sortedProducts = descending
                 ? matchingProducts
@@ -91,7 +91,7 @@ public class ProductService : IProductService
             products = await query
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
         }
 
         // 6. Convert entities to response DTOs
@@ -109,10 +109,14 @@ public class ProductService : IProductService
         };
     }
 
-    public async Task<Product?> GetByIdAsync(int id)
+    public async Task<Product?> GetByIdAsync(
+        int id,
+        CancellationToken cancellationToken = default) //then Service passes cancellationToke to EF Core from Controller
     {
         var product = await _context.Products
-            .FirstOrDefaultAsync(p => p.Id == id);
+            .FirstOrDefaultAsync(  //it observes cancellation during database operation but no rollback of transaction already commmited, only cancel HTTP rewuest
+                p => p.Id == id  //so Propogating cencellation happens as each layer passes same toke to next layer  one by one
+                ,cancellationToken);
 
         if (product is null)
         {
@@ -124,10 +128,14 @@ public class ProductService : IProductService
         return product;
     }
 
-    public async Task<ProductResponseDto> CreateAsync(CreateProductDto dto)
+    public async Task<ProductResponseDto> CreateAsync(
+        CreateProductDto dto,
+        CancellationToken cancellationToken = default)
     {
         var nameExists = await _context.Products
-                .AnyAsync(p => p.ProductName.ToLower() == dto.ProductName.ToLower());
+                .AnyAsync(
+                    p => p.ProductName.ToLower() == dto.ProductName.ToLower(),
+                    cancellationToken);
 
         //Since service knows product name is duplicated checked, so no need to check HTTP status code 409 
         if (nameExists)
@@ -147,7 +155,7 @@ public class ProductService : IProductService
         // Datebase level Exception Handling with helper method for duplicate
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
 
             //Structured informational Log
             _logger.LogInformation(
@@ -167,15 +175,22 @@ public class ProductService : IProductService
    
     }
 
-    public async Task<bool> UpdateAsync(int id, UpdateProductDto dto)
+    public async Task<bool> UpdateAsync(
+        int id,
+        UpdateProductDto dto,
+        CancellationToken cancellationToken = default)
     {
-        var product = await _context.Products.FindAsync(id);
+        var product = await _context.Products.FindAsync(
+            new object?[] { id },  //here ID provided in array as FindAsync supports array of key
+            cancellationToken);
+
         if (product is null) return false;
 
         var nameExists = await _context.Products
                 .AnyAsync(p =>
                     p.Id != id &&
-                    p.ProductName.ToLower() == dto.ProductName.ToLower());
+                        p.ProductName.ToLower() == dto.ProductName.ToLower(),
+                    cancellationToken);
 
         if (nameExists)
         {
@@ -190,7 +205,7 @@ public class ProductService : IProductService
         //Save changes and handle database constraint
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation(
                 "Product {ProductId} was updated successfully.",
@@ -205,9 +220,15 @@ public class ProductService : IProductService
         return true;
     }
 
-    public async Task<bool> PatchAsync(int id, PatchProductDto dto)
+    public async Task<bool> PatchAsync(
+        int id,
+        PatchProductDto dto,
+        CancellationToken cancellationToken = default)
     {
-        var product = await _context.Products.FindAsync(id);
+        var product = await _context.Products.FindAsync(
+            new object?[] { id },
+            cancellationToken);
+
         if (product is null) return false;
         
         if (dto.ProductName is not null)
@@ -215,7 +236,8 @@ public class ProductService : IProductService
             var nameExists = await _context.Products
                 .AnyAsync(p =>
                     p.Id != id &&
-                    p.ProductName.ToLower() == dto.ProductName.ToLower());
+                        p.ProductName.ToLower() == dto.ProductName.ToLower(),
+                        cancellationToken);
 
             if (nameExists)
             {
@@ -237,7 +259,7 @@ public class ProductService : IProductService
 
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
             _logger.LogInformation(
                 "Product {ProductId} was partially updated successfully.",
                 product.Id);
@@ -251,15 +273,17 @@ public class ProductService : IProductService
          return true;
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        var product = await _context.Products.FindAsync(id);
+        var product = await _context.Products.FindAsync(
+            new object?[] { id },
+            cancellationToken);
 
         if (product is null) return false;
 
         _context.Products.Remove(product);
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
         
         _logger.LogInformation(
             "Product {ProductId} was deleted successfully.",

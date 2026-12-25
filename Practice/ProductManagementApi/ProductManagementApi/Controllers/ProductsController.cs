@@ -32,11 +32,12 @@ namespace ProductManagementApi.Controllers
             [FromQuery] string? sortBy,
             [FromQuery] bool descending = false,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10)
+            [FromQuery] int pageSize = 10,
+            CancellationToken cancellationToken = default) //here controller receives cancellationtoken after Browser or API client sends GET request
         {
             
             var response = await _productService.GetAllAsync(
-                search, sortBy, descending, page, pageSize);
+                search, sortBy, descending, page, pageSize,cancellationToken);
 
             return Ok(response);
         }
@@ -44,17 +45,14 @@ namespace ProductManagementApi.Controllers
 
 
         [HttpGet("{id:int}")]  // -> /api/Products/id
-        public async Task<ActionResult<ProductResponseDto>> GetById(int id)
+        public async Task<ActionResult<ProductResponseDto>> GetById(
+            int id,
+            CancellationToken cancellationToken)
         {
-            var product = await _productService.GetByIdAsync(id); //comunicate with service instead of directly to dbcontext
+            var product = await _productService.GetByIdAsync(id, cancellationToken); //comunicate with service instead of directly to dbcontext
 
             if (product is null)
             {
-                //Add logger message
-                _logger.LogWarning(
-                    "Product with ID {ProductId} was not found.",
-                    id);
-
                 //Creating consistent 404 response
                 return Problem(
                     detail: $"Product with ID {id} was not found",
@@ -68,11 +66,13 @@ namespace ProductManagementApi.Controllers
 
         [Authorize(Roles = "Admin")]
         [HttpPost]  //api/products
-        public async Task<ActionResult<ProductResponseDto>> Create(CreateProductDto dto)
+        public async Task<ActionResult<ProductResponseDto>> Create(
+            CreateProductDto dto,
+            CancellationToken cancellationToken)
         {
             try
             {
-                var response = await _productService.CreateAsync(dto);
+                var response = await _productService.CreateAsync(dto, cancellationToken);
 
                 return CreatedAtAction(
                     nameof(GetById),
@@ -95,11 +95,12 @@ namespace ProductManagementApi.Controllers
         [HttpPut("{id:int}")]
         public async Task<IActionResult> Update(
             int id,
-            UpdateProductDto dto)
+            UpdateProductDto dto,
+            CancellationToken cancellationToken)
         {
             try
             {
-                var updated = await _productService.UpdateAsync(id, dto);
+                var updated = await _productService.UpdateAsync(id, dto, cancellationToken);
 
                 if (!updated)
                 {
@@ -125,9 +126,9 @@ namespace ProductManagementApi.Controllers
 
         [Authorize(Policy = "RequireAdmin")] //Apply Authorization Policy
         [HttpDelete("{id:int}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
-            var deleted = await _productService.DeleteAsync(id);
+            var deleted = await _productService.DeleteAsync(id, cancellationToken);
 
             if (!deleted)
             {
@@ -146,12 +147,15 @@ namespace ProductManagementApi.Controllers
 
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id:int}")]
-        public async Task<IActionResult> Patch(int id, PatchProductDto dto)
+        public async Task<IActionResult> Patch(
+            int id,
+            PatchProductDto dto,
+            CancellationToken cancellationToken)
         {
 
             try
             {
-                var updated = await _productService.PatchAsync(id, dto);
+                var updated = await _productService.PatchAsync(id, dto, cancellationToken);
 
                 if (!updated)
                 {
