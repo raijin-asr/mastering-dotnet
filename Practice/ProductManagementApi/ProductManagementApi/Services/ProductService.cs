@@ -32,11 +32,13 @@ public class ProductService : IProductService
 
     #region HTTP methods
     public async Task<ProductListResponseDto> GetAllAsync(
-    string? search, string? sortBy, bool descending, int page,
-    int pageSize, CancellationToken cancellationToken = default) //then Service passes cancellationToke to EF Core
+        string? search, string? sortBy, bool descending, int page,
+        int pageSize, CancellationToken cancellationToken = default) //then Service passes cancellationToke to EF Core
     {
         // 1. Start building the database query
-        var query = _context.Products.AsQueryable();
+        var query = _context.Products
+            .AsNoTracking(); //here apply no tracking for this read only query 
+            //.AsQueryable();  //this AsQueryable can be removed as DbSet already supports query composition
 
         // 2. Search
         if (!string.IsNullOrWhiteSpace(search))
@@ -54,12 +56,20 @@ public class ProductService : IProductService
         // 4. Sorting
         var sort = sortBy?.ToLowerInvariant();
 
-        List<Product> products;
+        List<ProductResponseDto> products;
 
         if (sort == "price")
         {
             // SQLite decimal sorting workaround
-            var matchingProducts = await query.ToListAsync(cancellationToken);
+            var matchingProducts = await query
+                .Select(p => new ProductResponseDto  //here use Projection Select for query optimization and only needed columns
+                {
+                    Id = p.Id,
+                    ProductName = p.ProductName,
+                    Price = p.Price,
+                    StockLevel = p.StockLevel
+                })
+                 .ToListAsync(cancellationToken);
 
             var sortedProducts = descending
                 ? matchingProducts
@@ -87,17 +97,21 @@ public class ProductService : IProductService
                 (_, true) => query.OrderByDescending(p => p.Id)
             };
 
-            // Pagination in database
-            products = await query
+            // Projection and Pagination in database
+            products = await query  //this query retrieves products from database and track them by default but no modifying them only reading, so tracking them is not required.
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
+                .Select(p => new ProductResponseDto
+                {
+                    Id = p.Id,
+                    ProductName = p.ProductName,
+                    Price = p.Price,
+                    StockLevel = p.StockLevel
+                })
                 .ToListAsync(cancellationToken);
         }
 
-        // 6. Convert entities to response DTOs
-        var result = products.Select(ToResponseDto).ToList();
-
-        // 7. Build response
+        // 6. Build response
         return new ProductListResponseDto
         {
             Page = page,
@@ -105,7 +119,7 @@ public class ProductService : IProductService
             TotalCount = totalCount,
             TotalPages = (int)Math.Ceiling(
                 totalCount / (double)pageSize),
-            Items = result
+            Items = products
         };
     }
 
@@ -114,7 +128,8 @@ public class ProductService : IProductService
         CancellationToken cancellationToken = default) //then Service passes cancellationToke to EF Core from Controller
     {
         var product = await _context.Products
-            .FirstOrDefaultAsync(  //it observes cancellation during database operation but no rollback of transaction already commmited, only cancel HTTP rewuest
+            .AsNoTracking()
+            .FirstOrDefaultAsync(  //it observes cancellation during database operation but no rollback of transaction already commmited, only cancel HTTP request
                 p => p.Id == id  //so Propogating cencellation happens as each layer passes same toke to next layer  one by one
                 ,cancellationToken);
 
