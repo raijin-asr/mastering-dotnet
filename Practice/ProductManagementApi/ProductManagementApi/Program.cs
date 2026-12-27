@@ -8,6 +8,7 @@ using ProductManagementApi.Data;
 using ProductManagementApi.Models;
 using ProductManagementApi.Services;
 using System.Text;
+using Asp.Versioning;
 
 //Flow: 1. Register services -> 2. Build app -> 3. If Testing: create database tables -> 4. Create Admin and Customer roles
 //-> 5. If Development: optionally assign Admin to configured user -> 6. Configure middleware -> 7. Run app
@@ -29,6 +30,23 @@ builder.Services.AddCors(options =>
 
 // Add services to the container used without the MVC view-rendering features.
 builder.Services.AddControllers();
+
+//API Versioning
+builder.Services
+    .AddApiVersioning(options =>
+    {
+        options.DefaultApiVersion = new ApiVersion(1, 0); //default 1.0 version
+
+        // Require clients to specify the API version.
+        options.AssumeDefaultVersionWhenUnspecified = false;
+
+        // Include supported API versions in response headers.
+        options.ReportApiVersions = true;
+
+        // Read the version from the URL.
+        options.ApiVersionReader = new UrlSegmentApiVersionReader();
+    })
+    .AddMvc();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(

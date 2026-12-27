@@ -1,14 +1,16 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using ProductManagementApi.DTOs;
 using ProductManagementApi.Exceptions;
 using ProductManagementApi.Services;
-using Microsoft.AspNetCore.Authorization;
 
 namespace ProductManagementApi.Controllers
 {
     [Authorize]
-    [Route("api/[controller]")]
     [ApiController]
+    [ApiVersion("1.0")]
+    [Route("api/v{version:apiVersion}/[controller]")]
     public class ProductsController : ControllerBase
     {
 
@@ -44,7 +46,7 @@ namespace ProductManagementApi.Controllers
 
 
 
-        [HttpGet("{id:int}")]  // -> /api/Products/id
+        [HttpGet("{id:int}")]  // -> /api/v1/Products/id
         public async Task<ActionResult<ProductResponseDto>> GetById(
             int id,
             CancellationToken cancellationToken)
@@ -65,7 +67,7 @@ namespace ProductManagementApi.Controllers
         }
 
         [Authorize(Roles = "Admin")]
-        [HttpPost]  //api/products
+        [HttpPost]  //api/v1/products
         public async Task<ActionResult<ProductResponseDto>> Create(
             CreateProductDto dto,
             CancellationToken cancellationToken)
