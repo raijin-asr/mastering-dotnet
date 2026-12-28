@@ -40,7 +40,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var registerResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Register", registerDto);
+                "/api/v1/Auth/Register", registerDto);
 
             Assert.Equal(
                 HttpStatusCode.Created,
@@ -55,7 +55,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // 2.Act
             var response = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);
+                "/api/v1/Auth/Login", loginDto);
 
             // 3.Assert
             //d.Checks for HTTP 200.
@@ -90,7 +90,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var registerResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Register", registerDto);
+                "/api/v1/Auth/Register", registerDto);
 
             // Ensure registration succeeded.
             Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
@@ -104,7 +104,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // 2.Act
             var loginResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);
+                "/api/v1/Auth/Login", loginDto);
 
             Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
 
@@ -122,7 +122,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Access protected endpoint.
             var response = await client.GetAsync(
-                "/api/Auth/LoggedInUser");
+                "/api/v1/Auth/LoggedInUser");
 
             // 3.Assert
             //d.Checks for HTTP 200.
@@ -159,7 +159,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var registerResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Register", registerDto);
+                "/api/v1/Auth/Register", registerDto);
 
             Assert.Equal(
                 HttpStatusCode.Created,
@@ -174,7 +174,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);
+                "/api/v1/Auth/Login", loginDto);
 
             // Assert
             Assert.Equal(
@@ -201,7 +201,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);  //this route is how Login of Authcontroller accessed 
+                "/api/v1/Auth/Login", loginDto);  //this route is how Login of Authcontroller accessed 
 
             // Assert
             Assert.Equal(
@@ -233,7 +233,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var registerResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Register", registerDto);
+                "/api/v1/Auth/Register", registerDto);
 
             Assert.Equal(
                 HttpStatusCode.Created,
@@ -247,7 +247,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var loginResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);
+                "/api/v1/Auth/Login", loginDto);
 
             // Assert
             //Checks for HTTP 200.
@@ -277,7 +277,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             //Act
             // Customer attempts to create a product using POST of admin level
             var response = await client.PostAsJsonAsync(
-                "/api/Products", product);
+                "/api/v1/Products", product);
 
             // 3.Assert
             //d.Checks for HttpStatusCode Forbidden.
@@ -303,7 +303,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var registerResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Register", registerDto);
+                "/api/v1/Auth/Register", registerDto);
 
             Assert.Equal(HttpStatusCode.Created,registerResponse.StatusCode);
 
@@ -332,7 +332,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var loginResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);
+                "/api/v1/Auth/Login", loginDto);
 
             // Assert
             //Checks for HTTP 200.
@@ -361,7 +361,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // ADMIN attempts to create a product.
             var response = await client.PostAsJsonAsync(
-                "/api/Products", product);
+                "/api/v1/Products", product);
 
             // Assert
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -386,7 +386,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var registerResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Register", registerDto);
+                "/api/v1/Auth/Register", registerDto);
 
             Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
 
@@ -415,7 +415,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var loginResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);
+                "/api/v1/Auth/Login", loginDto);
 
             // Assert
             //Checks for HTTP 200.
@@ -444,7 +444,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // ADMIN attempts to create a product.
             var createdResponse= await client.PostAsJsonAsync(
-                "/api/Products", product);
+                "/api/v1/Products", product);
 
             // Assert
             Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
@@ -463,7 +463,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // ADMIN attempts to UPDATE an existing product.
             var response = await client.PutAsJsonAsync(
-                $"/api/Products/{createdResult.Id}",
+                $"/api/v1/Products/{createdResult.Id}",
                 updateDto);
 
             // Assert
@@ -501,7 +501,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var registerResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Register", registerDto);
+                "/api/v1/Auth/Register", registerDto);
 
             Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
 
@@ -537,7 +537,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var loginResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);
+                "/api/v1/Auth/Login", loginDto);
 
             // Assert
             //Checks for HTTP 200.
@@ -565,7 +565,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Customer attempts to UPDATE an existing product.
             var response = await client.PutAsJsonAsync(
-                $"/api/Products/{productId}",
+                $"/api/v1/Products/{productId}",
                 updateDto);
 
             // Assert (API returns 403 Forbidden as Customer cannot update product)
@@ -605,7 +605,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var registerResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Register", registerDto);
+                "/api/v1/Auth/Register", registerDto);
 
             Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
 
@@ -632,7 +632,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var loginResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);
+                "/api/v1/Auth/Login", loginDto);
 
             Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
 
@@ -672,7 +672,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // 8. Admin attempts to DELETE the existing product.
             var response = await client.DeleteAsync(
-                $"/api/Products/{productId}");
+                $"/api/v1/Products/{productId}");
 
             // Assert successful deletion.
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -708,7 +708,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var registerResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Register", registerDto);
+                "/api/v1/Auth/Register", registerDto);
 
             Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
 
@@ -743,7 +743,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             };
 
             var loginResponse = await client.PostAsJsonAsync(
-                "/api/Auth/Login", loginDto);
+                "/api/v1/Auth/Login", loginDto);
 
             Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
 
@@ -761,7 +761,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // 6. Customer attempts to DELETE the existing product.
             var response = await client.DeleteAsync(
-                $"/api/Products/{productId}");
+                $"/api/v1/Products/{productId}");
 
             // Assert that the Customer is forbidden.
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -824,7 +824,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
   
             // 2. Anonymous attempts to DELETE the existing product.
             var response = await client.DeleteAsync(
-                $"/api/Products/{productId}");
+                $"/api/v1/Products/{productId}");
 
             // Assert that the Anonymous is UNAUTHORIZED.
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -887,7 +887,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // 3. Request with an invalid JWT attempts to DELETE the product.
             var response = await client.DeleteAsync(
-                $"/api/Products/{productId}");
+                $"/api/v1/Products/{productId}");
 
             // Assert that the request is rejected because the JWT is invalid.
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -978,7 +978,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // 6. Request with an expired JWT attempts to DELETE the product.
             var response = await client.DeleteAsync(
-                $"/api/Products/{productId}");
+                $"/api/v1/Products/{productId}");
 
             // Assert that the request is rejected because the JWT is expired.
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);

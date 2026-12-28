@@ -35,7 +35,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
                 "Test-Unauthenticated", "true");
 
             // Act
-            var response = await client.GetAsync("/api/products"); //test service endpoints
+            var response = await client.GetAsync("/api/v1/products"); //test service endpoints
             //sends an HTTP GET request to products endpoints
 
             // Assert
@@ -51,7 +51,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             using var client = factory.CreateClient();
 
             // Act
-            var response = await client.GetAsync("/api/products");
+            var response = await client.GetAsync("/api/v1/products");
             //Here not specified a Test-Role header, the handler creates a Customer.
 
             // Assert
@@ -86,8 +86,8 @@ namespace ProductManagementApi.Tests.IntegrationTests
                 await dbContext.SaveChangesAsync();
             }
 
-            // Act (Send GET /api/products/1 through HttpClient.)
-            var response = await client.GetAsync("/api/products/1");
+            // Act (Send GET /api/v1/products/1 through HttpClient.)
+            var response = await client.GetAsync("/api/v1/products/1");
             //API processing: Authentication → Authorization → Controller → ProductService → Database.
 
             // Assert (erify HTTP 200 and check that the returned DTO contains the expected values.)
@@ -111,7 +111,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             using var client = factory.CreateClient();
 
             // Act
-            var response = await client.GetAsync("/api/products/999");
+            var response = await client.GetAsync("/api/v1/products/999");
 
             // Assert
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -141,7 +141,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PostAsJsonAsync( 
-                "/api/products",
+                "/api/v1/products",
                 product);
 
             // Assert
@@ -169,7 +169,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PostAsJsonAsync(
-                "/api/products",
+                "/api/v1/products",
                 product);
 
             // Assert
@@ -198,7 +198,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PostAsJsonAsync(
-                "/api/products",
+                "/api/v1/products",
                 product);
 
             // Assert - Check HTTP status
@@ -267,7 +267,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PostAsJsonAsync(
-                "/api/products",
+                "/api/v1/products",
                 duplicateProduct);
 
             // Assert
@@ -293,7 +293,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PostAsJsonAsync(
-                "/api/products",
+                "/api/v1/products",
                 invalidProduct);
 
             // Assert
@@ -350,7 +350,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PutAsJsonAsync(
-                $"/api/products/{productId}",
+                $"/api/v1/products/{productId}",
                 updatedProduct);
 
             // Assert
@@ -400,7 +400,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PutAsJsonAsync(
-                "/api/products/999",
+                "/api/v1/products/999",
                 updatedProduct);
 
             // Assert
@@ -428,7 +428,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PutAsJsonAsync(
-                "/api/products/1",
+                "/api/v1/products/1",
                 updatedProduct);
 
             // Assert
@@ -480,7 +480,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PatchAsJsonAsync(
-                $"/api/products/{productId}",
+                $"/api/v1/products/{productId}",
                 patchData);
 
             // Assert
@@ -519,7 +519,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PatchAsJsonAsync(
-                "/api/products/999",
+                "/api/v1/products/999",
                 patchData);
 
             // Assert
@@ -543,7 +543,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.PatchAsJsonAsync(
-                "/api/products/1",
+                "/api/v1/products/1",
                 patchData);
 
             // Assert
@@ -586,7 +586,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
 
             // Act
             var response = await client.DeleteAsync(
-                $"/api/products/{productId}");
+                $"/api/v1/products/{productId}");
 
             // Assert
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -614,7 +614,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             client.DefaultRequestHeaders.Add("Test-Role", "Admin");
 
             // Act
-            var response = await client.DeleteAsync("/api/products/999");
+            var response = await client.DeleteAsync("/api/v1/products/999");
 
             // Assert
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -631,7 +631,7 @@ namespace ProductManagementApi.Tests.IntegrationTests
             // No Test-Role header means Customer.
 
             // Act
-            var response = await client.DeleteAsync("/api/products/1");
+            var response = await client.DeleteAsync("/api/v1/products/1");
 
             // Assert
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);

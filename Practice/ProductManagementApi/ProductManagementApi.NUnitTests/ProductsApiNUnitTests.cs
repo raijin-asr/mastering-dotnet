@@ -26,7 +26,7 @@ public class ProductsApiNUnitTests
         var client = factory.CreateClient(); //HttpClient sends requests to in-memory server
 
         // Act
-        var response = await client.GetAsync("/api/Products");
+        var response = await client.GetAsync("/api/v1/Products");
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -48,7 +48,7 @@ public class ProductsApiNUnitTests
             "Test-Unauthenticated", "true");
 
         // Act
-        var response = await client.GetAsync("/api/Products");
+        var response = await client.GetAsync("/api/v1/Products");
 
         // Assert
         Assert.That(
@@ -78,7 +78,7 @@ public class ProductsApiNUnitTests
 
         // Act
         var response = await client.PostAsJsonAsync(
-            "/api/Products",
+            "/api/v1/Products",
             newProduct);
 
         // Assert
@@ -110,7 +110,7 @@ public class ProductsApiNUnitTests
 
         // Act
         var response = await client.PostAsJsonAsync(
-            "/api/Products",
+            "/api/v1/Products",
             newProduct);
 
         // Assert
@@ -164,7 +164,7 @@ public class ProductsApiNUnitTests
 
         // Act
         var response = await client.PutAsJsonAsync(
-            $"/api/Products/{productId}",
+            $"/api/v1/Products/{productId}",
             updatedProduct);
 
         // Assert
@@ -224,7 +224,7 @@ public class ProductsApiNUnitTests
 
         // Act
         var response = await client.DeleteAsync(
-            $"/api/Products/{productId}");
+            $"/api/v1/Products/{productId}");
 
         // Assert
         Assert.That(
@@ -271,7 +271,7 @@ public class ProductsApiNUnitTests
 
         // Act
         var response = await client.PostAsJsonAsync(
-            "/api/Products",
+            "/api/v1/Products",
             invalidProduct);
 
         // Assert
@@ -301,7 +301,7 @@ public class ProductsApiNUnitTests
                 "Bearer", token);
 
         // Act (send JWTs to protected API endpoints)
-        var response = await client.GetAsync("/api/Products");
+        var response = await client.GetAsync("/api/v1/Products");
 
         // Assert
         Assert.That(
