@@ -46,7 +46,14 @@ builder.Services
         // Read the version from the URL.
         options.ApiVersionReader = new UrlSegmentApiVersionReader();
     })
-    .AddMvc();
+    .AddMvc()
+    .AddApiExplorer(options =>
+    {
+        //tells Swagger's API Explorer to group endpoints as v1, v2, etc., and replace the URL version placeholder with the actual version
+        options.GroupNameFormat = "'v'VVV";
+
+        options.SubstituteApiVersionInUrl = true;
+    });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(
@@ -58,8 +65,15 @@ builder.Services.AddSwaggerGen(options => //Generates an OpenAPI description of 
 {
     options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
     {
-        Title = "Product Management API",
+        Title = "Product Management API Version1",
         Version = "v1",
+        Description = "A RESTful API for managing products. Developed by Ameer (aka Raijin)."
+    });
+    
+    options.SwaggerDoc("v2", new Microsoft.OpenApi.Models.OpenApiInfo
+    {
+        Title = "Product Management API Version2",
+        Version = "v2",
         Description = "A RESTful API for managing products. Developed by Ameer (aka Raijin)."
     });
 
@@ -298,7 +312,18 @@ app.UseExceptionHandler(exceptionApp =>
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+
+    //Swagger UI will offer two documentation versions
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint(
+            "/swagger/v1/swagger.json",
+            "Product Management API V1");
+
+        options.SwaggerEndpoint(
+            "/swagger/v2/swagger.json",
+            "Product Management API V2");
+    });
 }
 
 app.UseHttpsRedirection(); //Redirects eligible HTTP requests to HTTPS
