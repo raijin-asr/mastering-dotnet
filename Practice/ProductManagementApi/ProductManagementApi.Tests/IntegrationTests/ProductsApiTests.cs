@@ -58,6 +58,96 @@ namespace ProductManagementApi.Tests.IntegrationTests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
+
+        //API Versioning Integration Tests
+
+        //insert product into test database for this API versioning integration test
+        private static async Task SeedProductAsync(
+            CustomWebApplicationFactory factory)
+        {
+            using var scope = factory.Services.CreateScope();
+
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            dbContext.Products.Add(new Product
+            {
+                ProductName = "Laptop",
+                Price = 1200,
+                StockLevel = 10
+            });
+
+            await dbContext.SaveChangesAsync();
+        }
+
+        [Fact]
+        public async Task GetProducts_V1_ReturnsOriginalResponse()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Customer");
+
+            // Seed product into test database
+            await SeedProductAsync(factory);
+
+            // Act
+            var response = await client.GetAsync("/api/v1/Products");
+
+            // Assert
+            response.EnsureSuccessStatusCode();
+
+            var content = await response.Content.ReadAsStringAsync();
+
+            Assert.Contains("\"items\"", content);
+            Assert.Contains("\"productName\"", content);
+        }
+
+        [Fact]
+        public async Task GetProducts_V2_ReturnsNewResponse()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Role", "Customer");
+
+            // Seed product into test database
+            await SeedProductAsync(factory);
+
+            // Act
+            var response = await client.GetAsync("/api/v2/Products");
+
+            // Assert
+            response.EnsureSuccessStatusCode();
+
+            var content = await response.Content.ReadAsStringAsync();
+
+            Assert.Contains("\"data\"", content);
+            Assert.Contains("\"pagination\"", content);
+            Assert.Contains("\"name\"", content);
+            Assert.Contains("\"availableStock\"", content);
+        }
+
+        [Fact]
+        public async Task GetProducts_V2_WithoutAuthentication_ReturnsUnauthorized()
+        {
+            // Arrange
+            using var factory = new CustomWebApplicationFactory();
+            var client = factory.CreateClient();
+
+            client.DefaultRequestHeaders.Add("Test-Unauthenticated", "true");
+
+            // Act
+            var response = await client.GetAsync("/api/v2/Products");
+
+            // Assert
+            Assert.Equal(
+                System.Net.HttpStatusCode.Unauthorized,
+                response.StatusCode);
+        }
+
         #endregion
 
         #region Get By ID

@@ -1,6 +1,7 @@
 ﻿
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.VisualBasic;
 using ProductManagementApi.Data;
 using ProductManagementApi.Models;
 using ProductManagementApi.NUnitTests.Factories;
@@ -55,6 +56,100 @@ public class ProductsApiNUnitTests
             response.StatusCode,
             Is.EqualTo(HttpStatusCode.Unauthorized));
     }
+
+    //API Versioning Integration Tests
+
+    //insert product into test database for this API versioning integration test
+    private static async Task SeedProductAsync(
+        CustomWebApplicationFactory factory)
+    {
+        using var scope = factory.Services.CreateScope();
+
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        dbContext.Products.Add(new Product
+        {
+            ProductName = "Laptop",
+            Price = 1200,
+            StockLevel = 10
+        });
+
+        await dbContext.SaveChangesAsync();
+    }
+
+    [Test]
+    public async Task GetProducts_V1_ReturnsOriginalResponse()
+    {
+        // Arrange
+        using var factory = new CustomWebApplicationFactory();
+        var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Add("Test-Role", "Customer");
+
+        // Seed product into test database
+        await SeedProductAsync(factory);
+
+        // Act
+        var response = await client.GetAsync("/api/v1/Products");
+
+        // Assert
+        Assert.That(response.IsSuccessStatusCode, Is.True);
+
+        var content = await response.Content.ReadAsStringAsync();
+
+        Assert.That(content, Does.Contain("\"items\""));
+        Assert.That(content, Does.Contain("\"productName\""));
+
+    }
+
+    [Test]
+    public async Task GetProducts_V2_ReturnsNewResponse()
+    {
+        // Arrange
+        using var factory = new CustomWebApplicationFactory();
+        var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Add("Test-Role", "Customer");
+
+        // Seed product into test database
+        await SeedProductAsync(factory);
+
+        // Act
+        var response = await client.GetAsync("/api/v2/Products");
+
+        // Assert
+        Assert.That(response.IsSuccessStatusCode, Is.True);
+
+        var content = await response.Content.ReadAsStringAsync();
+
+        Assert.That(content, Does.Contain("\"data\""));
+        Assert.That(content, Does.Contain("\"pagination\""));
+        Assert.That(content, Does.Contain("\"name\""));
+        Assert.That(content, Does.Contain("\"availableStock\""));
+    }
+
+    [Test]
+    public async Task GetProducts_V2_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        // Arrange
+        using var factory = new CustomWebApplicationFactory();
+        var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Add("Test-Unauthenticated", "true");
+
+        // Seed product into test database
+        await SeedProductAsync(factory);
+
+        // Act
+        var response = await client.GetAsync("/api/v2/Products");
+
+        // Assert
+        Assert.That(
+            response.StatusCode,
+            Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
 
     //POST test for Admit can create a product
     [Test]
